@@ -19,7 +19,7 @@
 
 ---
 
-> ⚠️ **狀態：Pre-alpha（Phase 5 完成）** 已實作 **Core（含 seed 管理）、Screening、RSM Design、Active Learning（Module 1）、RSM 建模與診斷**（多項式 OLS、ANOVA / Lack-of-Fit、Stepwise / AICc / BIC、hierarchy、診斷）與 **ML 殘差修正（Module 2）**（OOF 殘差、GP / MLP / SVR、不修正回退）。其餘階段（Benchmark、最佳化、敏感度分析）**尚未實作**；資料轉換 / WLS / Box-Cox 與 Random Forest 殘差模型依 Roadmap / ADR-011 延後。下文所有功能皆標示實作狀態，**未標示 ✅ 者都不能使用**；PyPI、CI、Codecov、Docs 徽章在對應服務建立前可能顯示為未知或失敗，屬預期狀態。
+> ⚠️ **狀態：Pre-alpha（Phase 6 完成）** 已實作 **Core（含 seed 管理）、Screening、RSM Design、Active Learning（Module 1）、RSM 建模與診斷**（多項式 OLS、ANOVA / Lack-of-Fit、Stepwise / AICc / BIC、hierarchy、診斷）、**ML 殘差修正（Module 2）**（OOF 殘差、GP / MLP / SVR、不修正回退）與 **四組 Benchmark**（合成資料；固定預算與目標準確度、多 seed、右設限、停止點模式）。其餘階段（最佳化、敏感度分析）**尚未實作**；資料轉換 / WLS / Box-Cox 與 Random Forest 殘差模型依 Roadmap / ADR-011 延後。下文所有功能皆標示實作狀態，**未標示 ✅ 者都不能使用**；PyPI、CI、Codecov、Docs 徽章在對應服務建立前可能顯示為未知或失敗，屬預期狀態。
 
 ## 📖 簡介
 
@@ -51,7 +51,7 @@ ADoRE-DoE 把「實驗點怎麼選」與「模型怎麼補」整合成單一 Pyt
 | 殘差診斷 | Normal plot、Residual vs Predicted / Run / Factor、Cook's D、Leverage、DFFITS（Box-Cox 延後） | ✅ |
 | 統計修正 | 資料轉換、WLS | 📋 |
 | **ML 殘差修正** | GP / ANN（MLP）/ SVR（RF 依 ADR-011 延後）、OOF 殘差、「不修正」回退、獨立驗證集評估 | ✅ |
-| **Benchmark** | 四組比較（固定 run 預算 / 目標準確度）、多種子重複 | 📋 |
+| **Benchmark** | 四組比較（固定 run 預算 / 目標準確度）、多種子重複、右設限、停止點模式（皆為合成資料） | ✅ |
 | 最佳化 | Desirability、SQP、GA、NSGA-II、外插警告 | 📋 |
 | 敏感度分析 | Perturbation、Tornado、Sobol、Morris、Monte Carlo | 📋 |
 | 報告 | HTML / PDF / Excel 自動輸出 | 📋 |
@@ -163,6 +163,20 @@ h.report; h.evaluate(Z_val, y_val)             # 一律用獨立驗證資料評�
 ```
 
 範例：[`examples/04_rsm_modeling.ipynb`](examples/04_rsm_modeling.ipynb)、[`examples/05_residual_correction.ipynb`](examples/05_residual_correction.ipynb)；規格與限制：[`docs/rsm.md`](docs/rsm.md)、[`docs/residual.md`](docs/residual.md)。
+
+**四組 Benchmark（Phase 6，合成資料）：**
+
+```python
+from adore_doe import benchmark as bm
+
+cfg = bm.BenchmarkConfig(budgets=(15, 20, 25, 30), n0=12, seeds=range(10))
+df = bm.run_benchmark(bm.get_problem("structural_residual"), cfg, out_csv="bench.csv")
+bm.fixed_budget_table(df, "mean_nrmse")                           # 各組、各預算：mean ± std、median、IQR
+bm.target_summary(bm.runs_to_target(df, tau_each=0.95))           # 達標 k/N 與 Kaplan-Meier 中位數（右設限）
+bm.paired_table(df)                                               # 同 seed 配對比較（Holm 校正）
+```
+
+範例：[`examples/06_benchmark.ipynb`](examples/06_benchmark.ipynb)；baseline 定義、結果（含對本專案不利的部分）與限制：[`docs/benchmark.md`](docs/benchmark.md)。
 
 Screening 範例：[`examples/01_screening.ipynb`](examples/01_screening.ipynb)；方法與限制：[`docs/screening.md`](docs/screening.md)。
 
@@ -286,6 +300,7 @@ ADoRE-DoE/
 │   ├── rsm/             # 多項式 OLS、ANOVA / LOF、Stepwise、方程式
 │   ├── diagnostics/     # 殘差 / 影響力診斷與圖
 │   ├── residual/        # OOF 殘差、GP / MLP / SVR、混合模型
+│   ├── benchmark/       # 四組比較（合成問題、協定、統計、報表、停止點模式）
 │   ├── design/          # CCD、I-/D-optimal、augmentation、候選集、約束區域、FDS
 │   ├── screening/       # PB、Fractional Factorial、主效應、limits、篩選、圖表
 │   └── exceptions.py
@@ -307,7 +322,7 @@ src/adore_doe/
 ├── rsm/               # 多項式模型、Stepwise、ANOVA、LOF（轉換、WLS 延後）   ← 已實作
 ├── diagnostics/       # 殘差圖、Leverage、Cook's D（Box-Cox 延後）            ← 已實作
 ├── residual/          # ML 殘差修正（OOF）                                    ← 已實作
-├── benchmark/         # 四組比較
+├── benchmark/         # 四組比較                                          ← 已實作
 ├── optimize/          # Desirability、SQP、GA、NSGA-II
 ├── sensitivity/       # Perturbation、Tornado、Sobol、Morris、Monte Carlo
 ├── report/            # HTML / PDF / Excel 輸出
@@ -356,11 +371,11 @@ src/adore_doe/
   - [x] OOF 殘差建立
   - [x] GP / ANN（MLP）/ SVR 候選模型（RF 依 ADR-011 延後）
   - [x] 獨立驗證集評估
-- [ ] **v0.6** 四組研究 Benchmark ⭐ 最高優先
+- [x] **v0.6** 四組研究 Benchmark ⭐ 最高優先
 
-  - [ ] 固定 run 預算比較
-  - [ ] 目標準確度比較
-  - [ ] 多種子重複與統計彙整
+  - [x] 固定 run 預算比較
+  - [x] 目標準確度比較（右設限）
+  - [x] 多種子重複與統計彙整
 - [ ] **v0.7** 最佳化與敏感度分析
 
   - [ ] Desirability、SQP、GA、NSGA-II
@@ -384,6 +399,7 @@ src/adore_doe/
 | [`docs/screening.md`](docs/screening.md) | Screening 的 API、統計定義、驗證範圍與限制 |
 | [`docs/rsm_design.md`](docs/rsm_design.md) | RSM Design 的 API、§4.2 規格對照、seed 管理、驗證範圍與限制 |
 | [`docs/rsm.md`](docs/rsm.md) | RSM 建模的公式、ANOVA / LOF、選項與 hierarchy、診斷、教科書對照與限制 |
+| [`docs/benchmark.md`](docs/benchmark.md) | 四組 Benchmark：baseline 定義、協定與公平性、完整結果表（自動由 CSV 產生）、觀察與限制 |
 | [`docs/residual.md`](docs/residual.md) | 殘差修正的方法、20-seed 驗證實驗（含未達預期的結果）與限制 |
 | [`docs/active_learning.md`](docs/active_learning.md) | Active Learning 的 API、ADR 對照、acquisition、策略比較實驗（含未達預期的結果）、限制 |
 | [`docs/research_methodology.md`](docs/research_methodology.md) | 數學目標、策略、停止條件、benchmark 方法 |

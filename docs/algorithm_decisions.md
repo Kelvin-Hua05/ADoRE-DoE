@@ -160,3 +160,4 @@
 - **Rationale**：保持模組獨立，同時量化兩種停止條件的差異。
 - **Consequences**：Benchmark 需要固定評估集與模擬器 / 資料池情境的真值；真實實驗只能報 OOF 代理，須分開標示。
 - **Open questions**：run 數預算的對齊方式（與 ADR-010 同）。
+- **Phase 6 結果**：§9.3 baseline 採 (a) 對每個預算 N 的一次性 N-run I-optimal 設計為主、(b) 與 Adaptive 共用 n₀ 起點的一次性不看響應 I-optimal 擴充為 ablation，兩者一併回報；Adaptive 同時比較逐輪重估與固定超參數；Benchmark 僅使用合成資料，結果與限制見 docs/benchmark.md。

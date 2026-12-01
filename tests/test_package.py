@@ -3,7 +3,7 @@ import adore_doe
 
 def test_import_and_version():
     assert isinstance(adore_doe.__version__, str) and adore_doe.__version__
-    for name in ("core", "design", "screening", "active_learning", "rsm", "diagnostics", "residual"):
+    for name in ("core", "design", "screening", "active_learning", "rsm", "diagnostics", "residual", "benchmark"):
         assert hasattr(adore_doe, name)
 
 
@@ -23,6 +23,10 @@ def test_design_public_api_is_exported():
     for name in ("fit", "fit_hybrid", "fit_responses", "HybridModel", "oof_rsm", "RSMFitter", "make_learner"):
         assert hasattr(RS, name), name
     assert hasattr(adore_doe.diagnostics, "compute_diagnostics")
+    import adore_doe.benchmark as BM
+    for name in ("BenchmarkConfig", "run_seed", "run_benchmark", "get_problem", "fixed_budget_table", "runs_to_target",
+                 "target_summary", "paired_table", "run_stop_mode", "km_median", "censoring_summary"):
+        assert hasattr(BM, name), name
     from adore_doe.core import SeedManager, derive_seed, resolve_seed  # noqa: F401
     assert hasattr(adore_doe, "InfeasibleRegionError")
 
@@ -37,7 +41,7 @@ def test_core_import_does_not_need_matplotlib():
     code = ("import sys; sys.modules['matplotlib'] = None; sys.modules['matplotlib.pyplot'] = None\n"
             "sys.modules['sklearn'] = None          # scikit-learn is optional too (extra `ml`)\n"
             "import adore_doe, adore_doe.screening, adore_doe.design, adore_doe.active_learning\n"
-            "import adore_doe.rsm, adore_doe.diagnostics, adore_doe.residual\n"
+            "import adore_doe.rsm, adore_doe.diagnostics, adore_doe.residual, adore_doe.benchmark\n"
             "from adore_doe.design import ccd, fds\n"
             "try:\n    from adore_doe.design import plots\n"
             "except ImportError as e:\n    print('MSG', e)\n")
