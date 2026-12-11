@@ -14,6 +14,7 @@ authors = [{ name = "Kelvin-Hua05" }]
 dependencies = ["numpy>=1.24", "scipy>=1.10", "pandas>=2.0"]
 
 [project.optional-dependencies]
+opt = ["pymoo>=0.6"]
 plot = ["matplotlib>=3.7"]
 ml = ["scikit-learn>=1.3"]
 stats = ["statsmodels>=0.14"]

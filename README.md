@@ -19,7 +19,7 @@
 
 ---
 
-> ⚠️ **狀態：Pre-alpha（Phase 6 完成）** 已實作 **Core（含 seed 管理）、Screening、RSM Design、Active Learning（Module 1）、RSM 建模與診斷**（多項式 OLS、ANOVA / Lack-of-Fit、Stepwise / AICc / BIC、hierarchy、診斷）、**ML 殘差修正（Module 2）**（OOF 殘差、GP / MLP / SVR、不修正回退）與 **四組 Benchmark**（合成資料；固定預算與目標準確度、多 seed、右設限、停止點模式）。其餘階段（最佳化、敏感度分析）**尚未實作**；資料轉換 / WLS / Box-Cox 與 Random Forest 殘差模型依 Roadmap / ADR-011 延後。下文所有功能皆標示實作狀態，**未標示 ✅ 者都不能使用**；PyPI、CI、Codecov、Docs 徽章在對應服務建立前可能顯示為未知或失敗，屬預期狀態。
+> ⚠️ **狀態：Pre-alpha（Phase 7 完成）** 已實作 **Core（含 seed 管理）、Screening、RSM Design、Active Learning（Module 1）、RSM 建模與診斷**（多項式 OLS、ANOVA / Lack-of-Fit、Stepwise / AICc / BIC、hierarchy、診斷）、**ML 殘差修正（Module 2）**（OOF 殘差、GP / MLP / SVR、不修正回退）、**四組 Benchmark**（合成資料；固定預算與目標準確度、多 seed、右設限、停止點模式）與 **最佳化與敏感度分析**（驗證閘門、Desirability / SLSQP / GA / NSGA-II、蒙地卡羅 / Tornado / Sobol）。其餘為 **Pipeline 與報告輸出（v1.0）**，**尚未實作**；資料轉換 / WLS / Box-Cox 與 Random Forest 殘差模型依 Roadmap / ADR-011 延後。下文所有功能皆標示實作狀態，**未標示 ✅ 者都不能使用**；PyPI、CI、Codecov、Docs 徽章在對應服務建立前可能顯示為未知或失敗，屬預期狀態。
 
 ## 📖 簡介
 
@@ -52,8 +52,8 @@ ADoRE-DoE 把「實驗點怎麼選」與「模型怎麼補」整合成單一 Pyt
 | 統計修正 | 資料轉換、WLS | 📋 |
 | **ML 殘差修正** | GP / ANN（MLP）/ SVR（RF 依 ADR-011 延後）、OOF 殘差、「不修正」回退、獨立驗證集評估 | ✅ |
 | **Benchmark** | 四組比較（固定 run 預算 / 目標準確度）、多種子重複、右設限、停止點模式（皆為合成資料） | ✅ |
-| 最佳化 | Desirability、SQP、GA、NSGA-II、外插警告 | 📋 |
-| 敏感度分析 | Perturbation、Tornado、Sobol、Morris、Monte Carlo | 📋 |
+| 最佳化 | 只接受通過驗證的 RSM surrogate；Desirability 單一折衷解（預設）、SLSQP、GA、NSGA-II（Pareto，進階）、外插警告、不可行回報；pymoo adapter（選用，尚未實測） | ✅ |
+| 敏感度分析 | 蒙地卡羅（截尾常態輸入 + RSM 係數不確定性）、最佳化前後比較、Tornado、Sobol'（Morris 延後） | ✅ |
 | 報告 | HTML / PDF / Excel 自動輸出 | 📋 |
 | Pipeline | YAML 設定一次串接全流程 | 📋 |
 
@@ -178,6 +178,27 @@ bm.paired_table(df)                                               # 同 seed 配
 
 範例：[`examples/06_benchmark.ipynb`](examples/06_benchmark.ipynb)；baseline 定義、結果（含對本專案不利的部分）與限制：[`docs/benchmark.md`](docs/benchmark.md)。
 
+**最佳化與敏感度分析（Phase 7）：**
+
+```python
+from adore_doe import optimize as opt, sensitivity as sens
+
+sur = opt.ValidatedSurrogate.from_dataset(ds, ["C", "R", "Delay"])        # 驗證不通過會報錯，不會靜默繼續
+problem = opt.OptimizationProblem(
+    sur,
+    inputs={"Thickness": opt.Fixed(50.0)},                                # 其餘輸入由最佳化器在範圍內自由選擇
+    goals={"C": opt.Target(1.30, 0.15), "R": opt.Minimize(), "Delay": opt.Bounds(high=75.0)})
+best = opt.optimize(problem)                                             # 單一折衷解；進階：opt.pareto_nsga2(problem)
+
+dist = sens.InputDistribution(factors, {"Width": 0.5, "Spacing": 0.4, "Thickness": 1.0})   # 輸入的 σ（實際單位）
+ba = sens.before_after(sur, current_setting, best, dist,
+                       specs={"C": opt.Target(1.30, 0.15)})              # 10,000 次蒙地卡羅，含 RSM 係數不確定性
+ba.summary; ba.joint                                                     # Mean / STD / CV / P5 / P50 / P95 / P(meet)
+sens.tornado(sur, best.setting, "sigma", dist); sens.sobol_surrogate(sur, mode="range")
+```
+
+範例：[`examples/07_optimization_sensitivity.ipynb`](examples/07_optimization_sensitivity.ipynb)；方法、驗證範圍與限制：[`docs/optimization.md`](docs/optimization.md)、[`docs/sensitivity.md`](docs/sensitivity.md)。
+
 Screening 範例：[`examples/01_screening.ipynb`](examples/01_screening.ipynb)；方法與限制：[`docs/screening.md`](docs/screening.md)。
 
 **以下為概念性流程（pseudocode），Phase 2 以後的呼叫都尚未實作，僅用於說明預期用法：**
@@ -217,9 +238,10 @@ rsm_model.diagnose()
 # 6. Module 2：ML 殘差修正（OOF）
 hybrid = ad.residual.fit(rsm_model, dataset, learner="gpr", cv="oof")
 
-# 7. 最佳化與敏感度分析
-opt = ad.optimize.run(hybrid, goal="minimize", method="ga")
-ad.sensitivity.sobol(hybrid).plot()
+# 7. 最佳化與敏感度分析（已實作的 API 見下方「最佳化與敏感度」）
+sur = ad.optimize.ValidatedSurrogate.from_dataset(dataset, ["C", "R"])      # 通過驗證的 RSM surrogate
+best = ad.optimize.optimize(ad.optimize.OptimizationProblem(sur, goals={"R": ad.optimize.Minimize()}))
+ad.sensitivity.before_after(sur, current_setting, best, dist)
 ```
 
 預計提供的 Pipeline 用法（📋）：
@@ -270,7 +292,7 @@ pipe.report("report.html")
 
 ### 最佳化與敏感度分析
 
-GA 保留給**最終製程 / 設計參數最佳化**（Desirability、SQP、GA、NSGA-II），作用於已驗證的最終預測模型。敏感度分析（Perturbation、Tornado、Sobol、Morris、Monte Carlo）同屬後期項目。
+最佳化器**只使用通過驗證的 RSM surrogate**（`ValidatedSurrogate`），**不接受原始 DOE 資料**；單一折衷解（composite desirability）為預設，Pareto 前緣（NSGA-II）為進階功能。敏感度分析包含蒙地卡羅（輸入變動 + RSM 係數不確定性）、Tornado 與 Sobol'；Morris 延後。見 [`docs/optimization.md`](docs/optimization.md)、[`docs/sensitivity.md`](docs/sensitivity.md)。
 
 ## 📊 四組 Benchmark
 
@@ -301,6 +323,8 @@ ADoRE-DoE/
 │   ├── diagnostics/     # 殘差 / 影響力診斷與圖
 │   ├── residual/        # OOF 殘差、GP / MLP / SVR、混合模型
 │   ├── benchmark/       # 四組比較（合成問題、協定、統計、報表、停止點模式）
+│   ├── optimize/        # 驗證閘門、desirability、SLSQP / GA / NSGA-II、pymoo adapter
+│   ├── sensitivity/     # 蒙地卡羅、前後比較、Tornado、Sobol'
 │   ├── design/          # CCD、I-/D-optimal、augmentation、候選集、約束區域、FDS
 │   ├── screening/       # PB、Fractional Factorial、主效應、limits、篩選、圖表
 │   └── exceptions.py
@@ -323,8 +347,8 @@ src/adore_doe/
 ├── diagnostics/       # 殘差圖、Leverage、Cook's D（Box-Cox 延後）            ← 已實作
 ├── residual/          # ML 殘差修正（OOF）                                    ← 已實作
 ├── benchmark/         # 四組比較                                          ← 已實作
-├── optimize/          # Desirability、SQP、GA、NSGA-II
-├── sensitivity/       # Perturbation、Tornado、Sobol、Morris、Monte Carlo
+├── optimize/          # Desirability、SLSQP、GA、NSGA-II、外插警告                ← 已實作
+├── sensitivity/       # Monte Carlo、Tornado、Sobol'（Morris 延後）                ← 已實作
 ├── report/            # HTML / PDF / Excel 輸出
 └── pipeline.py        # 全流程串接
 ```
@@ -376,10 +400,10 @@ src/adore_doe/
   - [x] 固定 run 預算比較
   - [x] 目標準確度比較（右設限）
   - [x] 多種子重複與統計彙整
-- [ ] **v0.7** 最佳化與敏感度分析
+- [x] **v0.7** 最佳化與敏感度分析
 
-  - [ ] Desirability、SQP、GA、NSGA-II
-  - [ ] Perturbation、Tornado、Sobol、Morris、Monte Carlo
+  - [x] Desirability、SLSQP、GA、NSGA-II（pymoo adapter 為選用，尚未在開發環境實測）
+  - [x] Monte Carlo、Tornado（取代 Perturbation）、Sobol'；Morris 延後
 - [ ] **v1.0** Pipeline、報告輸出、穩定 API、完整文件
 
   - [ ] YAML Pipeline
@@ -399,6 +423,8 @@ src/adore_doe/
 | [`docs/screening.md`](docs/screening.md) | Screening 的 API、統計定義、驗證範圍與限制 |
 | [`docs/rsm_design.md`](docs/rsm_design.md) | RSM Design 的 API、§4.2 規格對照、seed 管理、驗證範圍與限制 |
 | [`docs/rsm.md`](docs/rsm.md) | RSM 建模的公式、ANOVA / LOF、選項與 hierarchy、診斷、教科書對照與限制 |
+| [`docs/optimization.md`](docs/optimization.md) | 最佳化：驗證閘門、角色與目標、desirability、SLSQP / GA / NSGA-II、驗證範圍與限制 |
+| [`docs/sensitivity.md`](docs/sensitivity.md) | 蒙地卡羅（輸入 + 模型不確定性）、前後比較、Tornado、Sobol'：方法、驗證與限制 |
 | [`docs/benchmark.md`](docs/benchmark.md) | 四組 Benchmark：baseline 定義、協定與公平性、完整結果表（自動由 CSV 產生）、觀察與限制 |
 | [`docs/residual.md`](docs/residual.md) | 殘差修正的方法、20-seed 驗證實驗（含未達預期的結果）與限制 |
 | [`docs/active_learning.md`](docs/active_learning.md) | Active Learning 的 API、ADR 對照、acquisition、策略比較實驗（含未達預期的結果）、限制 |

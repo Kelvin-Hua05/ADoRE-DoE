@@ -3,7 +3,7 @@ import adore_doe
 
 def test_import_and_version():
     assert isinstance(adore_doe.__version__, str) and adore_doe.__version__
-    for name in ("core", "design", "screening", "active_learning", "rsm", "diagnostics", "residual", "benchmark"):
+    for name in ("core", "design", "screening", "active_learning", "rsm", "diagnostics", "residual", "benchmark", "optimize", "sensitivity"):
         assert hasattr(adore_doe, name)
 
 
@@ -23,6 +23,14 @@ def test_design_public_api_is_exported():
     for name in ("fit", "fit_hybrid", "fit_responses", "HybridModel", "oof_rsm", "RSMFitter", "make_learner"):
         assert hasattr(RS, name), name
     assert hasattr(adore_doe.diagnostics, "compute_diagnostics")
+    import adore_doe.optimize as OP
+    import adore_doe.sensitivity as SE
+    for name in ("optimize", "OptimizationProblem", "ValidatedSurrogate", "Maximize", "Minimize", "Target", "Bounds", "Fixed",
+                 "Range", "pareto_nsga2", "pareto_pymoo", "solve_ga", "solve_slsqp"):
+        assert hasattr(OP, name), name
+    for name in ("monte_carlo", "InputDistribution", "compare_settings", "before_after", "tornado", "sobol_surrogate",
+                 "sobol_from_function", "uncertainty_decomposition"):
+        assert hasattr(SE, name), name
     import adore_doe.benchmark as BM
     for name in ("BenchmarkConfig", "run_seed", "run_benchmark", "get_problem", "fixed_budget_table", "runs_to_target",
                  "target_summary", "paired_table", "run_stop_mode", "km_median", "censoring_summary"):
@@ -39,9 +47,10 @@ def test_core_import_does_not_need_matplotlib():
     import sys
     src = os.path.dirname(os.path.dirname(adore_doe.__file__))
     code = ("import sys; sys.modules['matplotlib'] = None; sys.modules['matplotlib.pyplot'] = None\n"
-            "sys.modules['sklearn'] = None          # scikit-learn is optional too (extra `ml`)\n"
+            "sys.modules['pymoo'] = None; sys.modules['sklearn'] = None          # scikit-learn is optional too (extra `ml`)\n"
             "import adore_doe, adore_doe.screening, adore_doe.design, adore_doe.active_learning\n"
             "import adore_doe.rsm, adore_doe.diagnostics, adore_doe.residual, adore_doe.benchmark\n"
+            "import adore_doe.optimize, adore_doe.sensitivity\n"
             "from adore_doe.design import ccd, fds\n"
             "try:\n    from adore_doe.design import plots\n"
             "except ImportError as e:\n    print('MSG', e)\n")
