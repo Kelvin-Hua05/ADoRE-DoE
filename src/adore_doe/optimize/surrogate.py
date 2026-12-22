@@ -105,6 +105,11 @@ class ValidatedSurrogate:
             warnings.warn(msg, InferenceWarning, stacklevel=2)
         self._range = None
 
+    @property
+    def response_scale(self) -> dict:
+        """Scale of every predicted response ('original' = the scale of the data the models were fitted to)."""
+        return {r: getattr(self.base[r], "response_scale", "original") for r in self.responses}
+
     # ----------------------------------------------------------------------- construction helpers
     @classmethod
     def from_dataset(cls, dataset, responses, model: str = "quadratic", selection: dict | None = None,

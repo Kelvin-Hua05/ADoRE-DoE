@@ -188,6 +188,18 @@ class RSMResult:
         from ..diagnostics import compute_diagnostics
         return compute_diagnostics(self)
 
+    # v0.4: diagnostics only -- none of these change the model or any downstream result
+    response_scale = "original"          # the model was fitted to the response exactly as given (no transformation)
+
+    def transform_diagnostics(self, alpha: float = 0.05):
+        from ..diagnostics import transform_diagnostics
+        return transform_diagnostics(self, alpha)
+
+    def robust_coef_table(self, kind: str = "HC3"):
+        """Coefficient table with HC3 heteroscedasticity-robust SE / CI / p (the OLS coefficients are unchanged)."""
+        from ..diagnostics import robust_coef_table
+        return robust_coef_table(self, kind)
+
     def __repr__(self):
         return f"<RSMResult {self.response!r} n={self.n} p={self.p} R2={self.r2:.4f} R2pred={self.r2_pred:.4f}>"
 
