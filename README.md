@@ -19,7 +19,7 @@
 
 ---
 
-> ⚠️ **狀態：Pre-alpha（Phase 7 完成）** 已實作 **Core（含 seed 管理）、Screening、RSM Design、Active Learning（Module 1）、RSM 建模與診斷**（多項式 OLS、ANOVA / Lack-of-Fit、Stepwise / AICc / BIC、hierarchy、診斷）、**ML 殘差修正（Module 2）**（OOF 殘差、GP / MLP / SVR、不修正回退）、**四組 Benchmark**（合成資料；固定預算與目標準確度、多 seed、右設限、停止點模式）與 **最佳化與敏感度分析**（驗證閘門、Desirability / SLSQP / GA / NSGA-II、蒙地卡羅 / Tornado / Sobol）。其餘為 **Pipeline 與報告輸出（v1.0）**，**尚未實作**；資料轉換 / WLS / Box-Cox 與 Random Forest 殘差模型依 Roadmap / ADR-011 延後。下文所有功能皆標示實作狀態，**未標示 ✅ 者都不能使用**；PyPI、CI、Codecov、Docs 徽章在對應服務建立前可能顯示為未知或失敗，屬預期狀態。
+> ⚠️ **狀態：Pre-alpha（Phase 7 完成）** 已實作 **Core（含 seed 管理）、Screening、RSM Design、Active Learning（Module 1）、RSM 建模與診斷**（多項式 OLS、ANOVA / Lack-of-Fit、Stepwise / AICc / BIC、hierarchy、診斷）、**ML 殘差修正（Module 2）**（OOF 殘差、GP / MLP / SVR、不修正回退）、**四組 Benchmark**（合成資料；固定預算與目標準確度、多 seed、右設限、停止點模式）與 **最佳化與敏感度分析**（驗證閘門、Desirability / SLSQP / GA / NSGA-II、蒙地卡羅 / Tornado / Sobol）。其餘為 **Pipeline 與報告輸出（v1.0）**，**尚未實作**；自動轉換與 WLS（v0.4 只提供轉換與穩健性診斷）延至 v1.0 之後，Random Forest 殘差模型依 ADR-011 延後。下文所有功能皆標示實作狀態，**未標示 ✅ 者都不能使用**；PyPI、CI、Codecov、Docs 徽章在對應服務建立前可能顯示為未知或失敗，屬預期狀態。
 
 ## 📖 簡介
 
@@ -28,7 +28,7 @@ ADoRE-DoE 把「實驗點怎麼選」與「模型怎麼補」整合成單一 Pyt
 1. **Screening**：Plackett-Burman、Fractional Factorial 篩選關鍵因子
 2. **RSM Design**：CCD、I-optimal（含 D-optimal 對照）、Augmentation
 3. **Active Learning（Module 1）**：以 GPR 代理模型序貫建議下一個實驗點，目標是全域預測改善
-4. **RSM 建模與診斷**：二階多項式、Stepwise、AICc / BIC、ANOVA、Lack-of-Fit、殘差診斷、轉換 / WLS
+4. **RSM 建模與診斷**：二階多項式、Stepwise、AICc / BIC、ANOVA、Lack-of-Fit、殘差診斷、轉換與穩健性診斷（Box-Cox、Breusch–Pagan、HC3）
 5. **ML 殘差修正（Module 2）**：`ŷ_final = ŷ_RSM + ê_ML`，以 out-of-fold 殘差避免洩漏
 6. **Benchmark**：四組對照量化「Adaptive DOE」與「Residual Enhancement」各自與合併的效益
 7. **最佳化**：Desirability、SQP、GA、NSGA-II
@@ -48,8 +48,8 @@ ADoRE-DoE 把「實驗點怎麼選」與「模型怎麼補」整合成單一 Pyt
 | RSM 設計 | CCD（face-centered）、I-optimal（主要）、D-optimal（對照）、Augmentation、線性約束區域、FDS plot | ✅ |
 | **Active Learning** | GPR 代理、Max Predictive Variance、IVR、I-optimal Augmentation、批次建議、多響應停止條件 | ✅ |
 | RSM 建模 | 一階 / 二階模型、Stepwise、AICc / BIC、Hierarchy 約束、ANOVA、Lack-of-Fit | ✅ |
-| 殘差診斷 | Normal plot、Residual vs Predicted / Run / Factor、Cook's D、Leverage、DFFITS（Box-Cox 延後） | ✅ |
-| 統計修正 | 資料轉換、WLS | 📋 |
+| 殘差診斷 | Normal plot、Residual vs Predicted / Run / Factor、Cook's D、Leverage、DFFITS、Box-Cox profile、Breusch–Pagan、HC3 穩健標準誤（只診斷，不轉換） | ✅ |
+| 統計修正 | 轉換後重新擬合、WLS（v0.4 只做診斷與建議；估計流程延至 v1.0 之後） | 📋 |
 | **ML 殘差修正** | GP / ANN（MLP）/ SVR（RF 依 ADR-011 延後）、OOF 殘差、「不修正」回退、獨立驗證集評估 | ✅ |
 | **Benchmark** | 四組比較（固定 run 預算 / 目標準確度）、多種子重複、右設限、停止點模式（皆為合成資料） | ✅ |
 | 最佳化 | 只接受通過驗證的 RSM surrogate；Desirability 單一折衷解（預設）、SLSQP、GA、NSGA-II（Pareto，進階）、外插警告、不可行回報；pymoo adapter（選用，尚未實測） | ✅ |
@@ -270,7 +270,7 @@ pipe.report("report.html")
 
 ### 最終 RSM 建模
 
-一階 / 二階多項式、Stepwise、AICc / BIC、Hierarchy 約束、ANOVA、Lack-of-Fit、模型統計量、殘差診斷與轉換 / WLS。最終模型必須保有**明確的數學方程式**與統計可解釋性。
+一階 / 二階多項式、Stepwise、AICc / BIC、Hierarchy 約束、ANOVA、Lack-of-Fit、模型統計量、殘差診斷與轉換診斷（Box-Cox、Breusch–Pagan、HC3；轉換與 WLS 的估計流程延後）。最終模型必須保有**明確的數學方程式**與統計可解釋性。
 
 ### Module 2 — ML 殘差修正
 
@@ -344,7 +344,7 @@ src/adore_doe/
 ├── design/            # CCD、I-/D-optimal、augmentation                ← 已實作
 ├── active_learning/   # GPR 代理、acquisition、停止條件                ← 已實作
 ├── rsm/               # 多項式模型、Stepwise、ANOVA、LOF（轉換、WLS 延後）   ← 已實作
-├── diagnostics/       # 殘差圖、Leverage、Cook's D（Box-Cox 延後）            ← 已實作
+├── diagnostics/       # 殘差圖、Leverage、Cook's D（含 Box-Cox、Breusch–Pagan、HC3 診斷）            ← 已實作
 ├── residual/          # ML 殘差修正（OOF）                                    ← 已實作
 ├── benchmark/         # 四組比較                                          ← 已實作
 ├── optimize/          # Desirability、SLSQP、GA、NSGA-II、外插警告                ← 已實作
@@ -384,12 +384,13 @@ src/adore_doe/
   - [x] Acquisition：Max Variance、IVR、I-optimal Augmentation
   - [x] 批次建議
   - [x] 多響應停止條件
-- [ ] **v0.4** 最終 RSM 建模與診斷
+- [x] **v0.4** 最終 RSM 建模與診斷
 
   - [x] 二階模型、Stepwise、AICc / BIC、Hierarchy 約束
   - [x] ANOVA、Lack-of-Fit
   - [x] 殘差診斷（Normal plot、Leverage、Cook's D、DFFITS …）
-  - [ ] 轉換 / WLS / Box-Cox（Roadmap §4 延後項目，未實作；因此 v0.4 本身不勾選）
+  - [x] 轉換與穩健性診斷：Box-Cox profile、Breusch–Pagan（Koenker）、HC3 穩健標準誤、轉換建議（**只診斷與建議，不自動轉換**）
+  - ↪ 轉換後重新擬合與 WLS：延至 v1.0 之後（不屬於 v0.4；見 `SPEC_v0.4_v1.0.md`）
 - [x] **v0.5** Module 2：ML 殘差修正
 
   - [x] OOF 殘差建立
@@ -422,7 +423,7 @@ src/adore_doe/
 | [`docs/architecture_core_interfaces.md`](docs/architecture_core_interfaces.md) | 核心介面與 seed 管理（可併入 architecture.md §5） |
 | [`docs/screening.md`](docs/screening.md) | Screening 的 API、統計定義、驗證範圍與限制 |
 | [`docs/rsm_design.md`](docs/rsm_design.md) | RSM Design 的 API、§4.2 規格對照、seed 管理、驗證範圍與限制 |
-| [`docs/rsm.md`](docs/rsm.md) | RSM 建模的公式、ANOVA / LOF、選項與 hierarchy、診斷、教科書對照與限制 |
+| [`docs/rsm.md`](docs/rsm.md) | RSM 建模的公式、ANOVA / LOF、選項與 hierarchy、診斷、v0.4 轉換與穩健性診斷、教科書對照與限制 |
 | [`docs/optimization.md`](docs/optimization.md) | 最佳化：驗證閘門、角色與目標、desirability、SLSQP / GA / NSGA-II、驗證範圍與限制 |
 | [`docs/sensitivity.md`](docs/sensitivity.md) | 蒙地卡羅（輸入 + 模型不確定性）、前後比較、Tornado、Sobol'：方法、驗證與限制 |
 | [`docs/benchmark.md`](docs/benchmark.md) | 四組 Benchmark：baseline 定義、協定與公平性、完整結果表（自動由 CSV 產生）、觀察與限制 |

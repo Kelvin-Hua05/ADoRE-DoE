@@ -23,6 +23,8 @@ def test_design_public_api_is_exported():
     for name in ("fit", "fit_hybrid", "fit_responses", "HybridModel", "oof_rsm", "RSMFitter", "make_learner"):
         assert hasattr(RS, name), name
     assert hasattr(adore_doe.diagnostics, "compute_diagnostics")
+    for name in ("boxcox_profile", "breusch_pagan", "robust_coef_table", "transform_diagnostics", "koenker_lm", "hc3_covariance"):
+        assert hasattr(adore_doe.diagnostics, name), name
     import adore_doe.optimize as OP
     import adore_doe.sensitivity as SE
     for name in ("optimize", "OptimizationProblem", "ValidatedSurrogate", "Maximize", "Minimize", "Target", "Bounds", "Fixed",

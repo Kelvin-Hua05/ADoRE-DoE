@@ -1,7 +1,7 @@
 # Phase 4：最終 RSM 建模與診斷
 
 範圍：多項式（一階 / 含交互作用 / 二階）OLS、係數表（SE、CI、VIF）、模型統計量、ANOVA（Type III）與 Lack-of-Fit、Stepwise / AICc / BIC 選項、hierarchy 約束、明確方程式（coded 與實際單位）、殘差與影響力診斷。
-**不做**（Roadmap §4 延後）：資料轉換、WLS、Box-Cox。
+**不做**（延至 v1.0 之後）：自動轉換與轉換後重新擬合、WLS；v0.4 只提供轉換與穩健性**診斷**（第 7 節）。
 
 ## 1. API
 
@@ -62,3 +62,31 @@ Lack-of-Fit 需要**純誤差**：`SS_PE = Σ_g Σ_{i∈g}(yᵢ − ȳ_g)²`，`
 * **statsmodels 交叉驗證**：測試已寫好（係數、SE、p、CI、R²、AIC/BIC、hat、PRESS、學生化殘差、Cook's D、DFFITS），**在安裝了 statsmodels 的環境才會執行**。開發沙箱沒有 statsmodels，所以這些測試我**尚未實際執行過**。
 * **未與 R 的 `rsm` 對照**（沙箱無 R、無網路），因此不宣稱與 R 一致。
 * 限制：二階以內的多項式（`parents` 只定義到二階項）；Type III 平方和在存在高階項時與「邊際」解讀不同；Stepwise 為貪婪搜尋。
+
+## 7. v0.4：轉換與穩健性診斷（只診斷、不改變模型）
+
+`res.transform_diagnostics()`、`res.robust_coef_table("HC3")`、`boxcox_profile(res)`、`breusch_pagan(res)`。**這些只報告：不轉換回應、不重新擬合，OLS 係數、預測、最佳化、蒙地卡羅、驗證閘門與殘差修正完全不受影響**（有測試逐項比對呼叫前後的結果）。
+
+| 診斷 | 定義 |
+|---|---|
+| **Box-Cox profile** | 對 `y⁽λ⁾ = Xβ + e`，`l(λ) = −(n/2)·ln(RSS(λ)/n) + (λ−1)·Σ ln yᵢ`；λ̂ 為最大值，`(1−α)` 信賴區間 `{λ : l(λ) ≥ l_max − χ²₁,₁₋α/2}`；另有 λ = 1 與 λ = 0 的概似比檢定。**要求 y > 0**，否則回報「不適用」與原因；殘差自由度為 0 也不適用；搜尋範圍預設 [−3, 3]，區間碰到邊界時標示 open |
+| **Breusch–Pagan（Koenker 版，自行實作）** | 對 `uᵢ = eᵢ²` 做輔助迴歸，`LM = n·R²_aux ~ χ²(df)`。兩種變數：`fitted`（`[1, ŷ]`，df = 1，預設）與 `model`（整個模型矩陣，df = p−1，與 statsmodels 預設相同）。樣本小或 df 佔比高時標示 `low_power` |
+| **殘差與預測值的關係** | 既有的 Spearman（\|殘差\| 對預測值）與常態性（Shapiro–Wilk，近似） |
+| **HC3 穩健標準誤（僅報告）** | `Cov = (X'X)⁻¹ X' diag(eᵢ²/(1−hᵢᵢ)²) X (X'X)⁻¹`；表中同時列出 OLS 與 HC3 的標準誤、比值、CI、p 值（t 分布，df = n−p）。任一槓桿值 ≈ 1 或沒有殘差 df 時回傳 NaN、發出警告並在 `attrs["reason"]` 說明 |
+| **轉換建議** | 依上述結果產生文字建議（每則有固定的 `code`，供報告翻譯）；永遠附上「只是診斷」的聲明 |
+| **尺度標記** | `RSMResult.response_scale = "original"`、`ValidatedSurrogate.response_scale`：模型擬合的是原始尺度的回應。轉換尺度與原始尺度的 R² 不可混用（v0.4 沒有轉換尺度的模型，此標記是為了往後的功能預留） |
+
+### 7.1 這些診斷能做到什麼、做不到什麼（模擬實測）
+* **Box-Cox 區間涵蓋真實 λ 的比例**（95% 區間，100 個資料集 × 3 種情境）：97 / 99 / 96 %。
+* **檢定力取決於非線性的強度**：對數常態資料排除 λ = 1 為 100/100；溫和的平方根關係只有 45/100；**加性資料（y 的範圍相對於水準很窄）無法分辨 λ = 1 與 log（排除 λ = 0 僅 1/100）**。所以「區間包含 1」不代表不需要轉換。
+* **Breusch–Pagan 的型一錯誤率**：n = 40 / 80 時 3.7–6.3 %（名義 5 %）；**檢定力**：異質變異（變異隨預測值指數成長）下 `fitted` 版 70–75 %，`model` 版 84–99.7 %。同變異資料中，兩種提示任一出現的誤報率 5.5 %。
+* **Box-Cox 區間涵蓋整個搜尋範圍**（資料無法決定 λ，例如 y 的範圍相對於水準很窄）時，建議是 `boxcox_uninformative`（「沒有資訊量，不是不需要轉換」），而不是「λ = 1 在區間內」。
+* 殘差自由度少於 10 時會附上「檢定力低」的提醒；沒有顯著**不是**變異數固定的證據。
+* 轉換建議是**提醒而非決策**；HC3 在非常小的樣本仍可能偏樂觀。
+
+### 7.2 驗證範圍（誠實聲明）
+* **已驗證（pytest，已執行）**：Box-Cox 的 profile 與獨立的暴力實作一致；在**只有截距**的特例下與 `scipy.stats.boxcox_llf`、`scipy.stats.boxcox(alpha=0.05)` 的 λ̂ 與信賴區間逐項吻合；信賴區間端點滿足 `l(λ) = l_max − 1.9207`；λ̂ 對 y 的縮放不變；Breusch–Pagan 等於手算的輔助迴歸（含完全線性的 LM = n 例子）；HC3 等於矩陣公式；呼叫診斷前後的模型與下游結果完全相同。
+* **已撰寫但在我的環境尚未執行**（沙箱沒有 statsmodels；需在你的環境執行）：Breusch–Pagan 對 `statsmodels.stats.diagnostic.het_breuschpagan`、HC3 的共變異數與標準誤對 `get_robustcov_results(cov_type="HC3")`。
+* **未對照 R**。
+* 不在範圍內：Yeo-Johnson、White 檢定、其他 HC 類型（HC0–HC2）、轉換後重新擬合、WLS。
+
