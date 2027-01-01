@@ -1,6 +1,6 @@
 # v1.0 Pipeline：執行目錄、狀態與資料交換
 
-> 第 2 步提供的是**基礎元件**。Pipeline 引擎與 `adore-doe` 命令列尚未實作，所以目前不能端到端執行或續跑。
+> 引擎（`run_pipeline` / `resume_pipeline`）已可端到端執行。`adore-doe` 命令列與 HTML / Excel 報告尚未實作。
 
 ## 執行目錄
 `<output_dir>/<project>/<run_id>/`（相對於設定檔所在資料夾）
@@ -28,3 +28,37 @@ data/  rounds/round_001/  results/  report/
 * 可以重新排序（以 `StdOrder` 對應）；**不可**增刪列或改因子值。
 * 缺值、非數字、超出範圍一律報錯並指出列與欄，**不自動補值**。已填過結果的檔案不會被覆蓋。
 * Excel 存檔請選「CSV UTF-8（逗號分隔）」。
+
+## 引擎
+
+```python
+from adore_doe.pipeline import run_pipeline, resume_pipeline, pending_runs_file
+
+run = run_pipeline("examples/configs/ic_demo.yaml")          # manual 模式：寫出 next_runs.csv 後暫停
+print(run.status, pending_runs_file(run))                     # 填好響應欄後：
+run = resume_pipeline(run.path)                               # 重複到 status == "completed" 或 "stopped"
+```
+自動模式：`run_pipeline(cfg, simulator=函式)`，或在設定檔用 `simulation: {mode: callable, callable: "模組:函式"}`。函式收到實際單位的因子 `DataFrame`，回傳含每個響應的 `DataFrame` 或 dict。示範：`python examples/run_pipeline_demo.py`（**Synthetic**）。
+
+| 階段 | 做什麼 | `results/` 的輸出 |
+|---|---|---|
+| design | 產生初始設計（或讀 `data.results_csv`，此時不產生設計） | `data/round_000.csv` |
+| active_learning | 停止規則、逐輪建議 | `al_history.csv`、`al_stop.json` |
+| modeling | RSM、轉換診斷、驗證閘門 | `coefficients_*`、`anova_*`、`fit_statistics.json`、`equations.json`、`transform_recommendations.json`、`validation.csv` |
+| residual_correction | 混合模型（啟用時） | `residual_*.csv`、`residual_summary.json` |
+| optimization | 單一折衷解（選用 Pareto） | `optimization.csv/.json`、`pareto.csv` |
+| sensitivity | 前後蒙地卡羅、變異分解、Tornado、Sobol | `monte_carlo.csv`、`uncertainty_decomposition.csv`、`sensitivity.json`、`tornado.csv`、`sobol.csv` |
+| 結束 | | `summary.json` |
+
+**行為**
+* 驗證閘門失敗 → `stopped`（`validation_failed`），保留 `validation.csv`，不自動改用別的模型、不可續跑。
+* `budget_exhausted` → 記警告「目標未達成」，仍用已收集的資料繼續分析。
+* 結果不完整時 `resume_pipeline` 丟出 `DataError`，執行狀態維持 `waiting_for_results`。
+* 模擬器出錯 → `failed`，修正後可 `resume`，已完成的資料會沿用。
+* **續跑是重放**：從存下的資料逐輪重新擬合，結果與不中斷執行相同（有測試），但耗時隨輪數增加；重放時相同警告的 `count` 會累加。
+
+**限制**
+* 混合模型（`surrogate: hybrid`）只有其 RSM 部分通過驗證閘門；ML 修正沒有校準的不確定性，也沒有用獨立驗證資料檢查。
+* 引擎沒有接收獨立驗證資料的欄位。
+* 結果的一致性只在相同套件版本下驗證。
+
