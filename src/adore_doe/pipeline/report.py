@@ -134,6 +134,10 @@ class _Report:
         return _frame(v) if v is not None else f"<p>{_e(self.t['not_reached'])}</p>"
 
     def limitations(self):
+        return "<ul>" + "".join(f"<li>{_e(i)}</li>" for i in self.limitation_items()) + "</ul>"
+
+    def limitation_items(self) -> list:
+        """Shared by the HTML and the Excel report."""
         t, items = self.t, []
         origin = self.cfg.project.data_origin
         if origin in ("synthetic", "unspecified"):
@@ -163,9 +167,7 @@ class _Report:
             items.append(t["lim_mc"])
         if v is not None:
             items.append(t["lim_transform"])
-        if "xlsx" in self.cfg.report.formats:
-            items.append(t["lim_xlsx"])
-        return "<ul>" + "".join(f"<li>{_e(i)}</li>" for i in items) + "</ul>"
+        return items
 
     # ---------------- other sections
     def data_design(self):

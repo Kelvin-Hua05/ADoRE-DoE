@@ -17,12 +17,13 @@ dependencies = ["numpy>=1.24", "scipy>=1.10", "pandas>=2.0"]
 adore-doe = "adore_doe.cli:main"
 
 [project.optional-dependencies]
+report = ["openpyxl>=3.1"]
 pipeline = ["pyyaml>=6"]
 opt = ["pymoo>=0.6"]
 plot = ["matplotlib>=3.7"]
 ml = ["scikit-learn>=1.3"]
 stats = ["statsmodels>=0.14"]
-dev = ["pytest>=7", "matplotlib>=3.7", "scikit-learn>=1.3", "statsmodels>=0.14", "pyyaml>=6"]
+dev = ["pytest>=7", "matplotlib>=3.7", "scikit-learn>=1.3", "statsmodels>=0.14", "pyyaml>=6", "openpyxl>=3.1"]
 
 [project.urls]
 Homepage = "https://github.com/Kelvin-Hua05/ADoRE-DoE"

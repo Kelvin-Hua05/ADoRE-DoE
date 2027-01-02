@@ -1,6 +1,6 @@
 # v1.0 Pipeline：執行目錄、狀態與資料交換
 
-> 引擎（`run_pipeline` / `resume_pipeline`）已可端到端執行。`adore-doe` 命令列與 HTML 報告已可用；Excel 報告尚未實作。
+> 引擎（`run_pipeline` / `resume_pipeline`）已可端到端執行。`adore-doe` 命令列與 HTML 與 Excel 報告皆已可用。
 
 ## 執行目錄
 `<output_dir>/<project>/<run_id>/`（相對於設定檔所在資料夾）
@@ -79,7 +79,15 @@ adore-doe version
 `<執行目錄>/report/report.html`，單一檔案、圖表內嵌；需要 PDF 時用瀏覽器列印另存。
 * `status`、`warnings`、`validation`、`limitations` 一定顯示；其他章節可用 `report.hide_sections` 隱藏。
 * 資料來源依 `project.data_origin`（`synthetic` / `simulation` / `experiment` / `unspecified`）標示。
-* 未安裝 matplotlib 時圖表省略並寫明原因。Excel 尚未實作，設定要求時會在限制章節與命令列註明。
+* 未安裝 matplotlib 時圖表省略並寫明原因。
 * 圖表以儲存的資料重新擬合 RSM 繪製；zh-TW 報告的函式庫訊息附中文摘要並保留原文（部分原文本身是中文）。
 
 參考資料見 [`reference_data.md`](reference_data.md)。
+
+## Excel 報告
+
+`<執行目錄>/report/report.xlsx`（需 `pip install "adore-doe[report]"`）。命令列依 `report.formats` 產生 HTML 與／或 Excel。
+* 與 HTML 使用同一批儲存結果；`status`、`warnings`、`limitations`、`validation` 工作表一定存在。**只有表格，沒有圖**（圖在 HTML）。
+* 數值保持數值；文字一律存成文字，以 `=` 開頭的名稱不會變成公式。
+* 檔案若正開在 Excel 中會寫入失敗並提示關閉後重跑 `adore-doe report`。
+
