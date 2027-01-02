@@ -113,7 +113,7 @@ def optimize(problem: OptimizationProblem, method: str = "slsqp", seed=None, rec
         if abs(U[i] - lo[i]) < 1e-9 or abs(U[i] - hi[i]) < 1e-9:
             warns.append(f"input {sur.factor_names[j]!r} sits on the edge of its allowed range (the optimum may lie beyond it).")
     d_obj = float(ev.D[0])
-    info = {"n_evals": out.n_evals, "f": out.f, "D_objectives": d_obj, **out.info}
+    info = {"n_evals": out.n_evals, "f": out.f, "D_objectives": d_obj, "history": [float(v) for v in out.history], **out.info}
     # a violated window / hard bound makes the composite desirability 0 (Derringer-Suich); the objectives-only value is kept in info
     return OptimizationResult(method, feasible, d_obj if feasible else 0.0, coded, actual, predicted, des, viol,
                               {"extrapolating": bool(ex["extrapolating"]), "max_leverage_ratio": float(ex["max_leverage_ratio"]),

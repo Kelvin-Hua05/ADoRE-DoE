@@ -291,6 +291,7 @@ def _modeling(run, dataset, responses):
     _write_json(out / "fit_statistics.json", stats)
     _write_json(out / "equations.json", equations)
     _write_json(out / "transform_recommendations.json", advice)
+    _warn_zero_pure_error(run, dataset, responses)
     surrogate = ValidatedSurrogate(models, _criteria(cfg), on_fail="warn")
     pd.concat([surrogate.report[r].table() for r in responses]).to_csv(out / "validation.csv", index=False, encoding="utf-8-sig")
     if not surrogate.passed:
@@ -299,6 +300,21 @@ def _modeling(run, dataset, responses):
                         f"results/validation.csv. The pipeline stops here (no automatic fallback).")
         raise _Stop("validation_failed")
     return models, surrogate
+
+
+def _warn_zero_pure_error(run, dataset, responses) -> None:
+    """Deterministic simulators give identical replicates: pure error 0, so the lack-of-fit test rejects ANY misfit."""
+    use = dataset.training_mask
+    _, group, count = np.unique(np.round(dataset.coded[use], 9), axis=0, return_inverse=True, return_counts=True)
+    group = np.asarray(group).ravel()
+    if not (count > 1).any():
+        return
+    for r in responses:
+        y = dataset.get_response(r)[use]
+        if all(np.ptp(y[group == g]) == 0 for g in np.flatnonzero(count > 1)):
+            run.add_warning("zero_pure_error", f"{r}: replicated runs gave identical values (pure error = 0, typical of a "
+                            f"deterministic simulator). The lack-of-fit test then rejects any misfit, however small. Avoid "
+                            f"replicates (CCD center_points: 1) or set modeling.validation.max_lof_alpha: null.")
 
 
 def _residual(run, dataset, responses) -> dict:
@@ -330,7 +346,7 @@ def _optimization(run, surrogate):
     _write_json(out / "optimization.json", {
         "method": res.method, "feasible": res.feasible, "D": res.D, "setting": res.actual, "predicted": res.predicted,
         "violations": res.violations, "extrapolation": res.extrapolation, "warnings": res.warnings,
-        "surrogate": o.surrogate})
+        "surrogate": o.surrogate, "history": res.info.get("history", [])})
     for message in res.warnings:
         code = ("optimization_infeasible" if message.startswith("INFEASIBLE") else
                 "extrapolation" if message.startswith("EXTRAPOLATION") else "optimization_note")

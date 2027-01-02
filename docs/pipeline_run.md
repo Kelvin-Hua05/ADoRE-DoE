@@ -1,6 +1,6 @@
 # v1.0 Pipeline：執行目錄、狀態與資料交換
 
-> 引擎（`run_pipeline` / `resume_pipeline`）已可端到端執行。`adore-doe` 命令列與 HTML / Excel 報告尚未實作。
+> 引擎（`run_pipeline` / `resume_pipeline`）已可端到端執行。`adore-doe` 命令列與 HTML 報告已可用；Excel 報告尚未實作。
 
 ## 執行目錄
 `<output_dir>/<project>/<run_id>/`（相對於設定檔所在資料夾）
@@ -62,3 +62,24 @@ run = resume_pipeline(run.path)                               # 重複到 status
 * 引擎沒有接收獨立驗證資料的欄位。
 * 結果的一致性只在相同套件版本下驗證。
 
+
+## 命令列
+
+```bash
+adore-doe validate config.yaml
+adore-doe run config.yaml            # 完成或中止時自動寫出報告（--no-report 可關閉）
+adore-doe resume <執行目錄>
+adore-doe report <執行目錄> --language zh-TW
+adore-doe version
+```
+也可用 `python -m adore_doe ...`。結束代碼：0 完成、1 錯誤、3 等待結果、4 中止（例如驗證閘門失敗）。
+
+## HTML 報告
+
+`<執行目錄>/report/report.html`，單一檔案、圖表內嵌；需要 PDF 時用瀏覽器列印另存。
+* `status`、`warnings`、`validation`、`limitations` 一定顯示；其他章節可用 `report.hide_sections` 隱藏。
+* 資料來源依 `project.data_origin`（`synthetic` / `simulation` / `experiment` / `unspecified`）標示。
+* 未安裝 matplotlib 時圖表省略並寫明原因。Excel 尚未實作，設定要求時會在限制章節與命令列註明。
+* 圖表以儲存的資料重新擬合 RSM 繪製；zh-TW 報告的函式庫訊息附中文摘要並保留原文（部分原文本身是中文）。
+
+參考資料見 [`reference_data.md`](reference_data.md)。

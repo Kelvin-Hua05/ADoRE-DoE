@@ -13,6 +13,9 @@ authors = [{ name = "Kelvin-Hua05" }]
 # ADR-008: minimal core dependencies (numpy, scipy, pandas); everything else is an extra
 dependencies = ["numpy>=1.24", "scipy>=1.10", "pandas>=2.0"]
 
+[project.scripts]
+adore-doe = "adore_doe.cli:main"
+
 [project.optional-dependencies]
 pipeline = ["pyyaml>=6"]
 opt = ["pymoo>=0.6"]

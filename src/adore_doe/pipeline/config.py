@@ -42,6 +42,7 @@ class ProjectConfig:
     name: str = "project"
     seed: int | None = None
     output_dir: str = "runs"
+    data_origin: str = "unspecified"        # synthetic | simulation | experiment | unspecified (shown in reports)
 
 
 @dataclass
@@ -306,7 +307,8 @@ def parse_config(data: Any, base_dir: str | Path = ".") -> PipelineConfig:
     # ---- project
     p = root.sub("project")
     project = ProjectConfig(p.get("name", "str", "project", required=True), p.get("seed", "int", None, lo=0),
-                            p.get("output_dir", "str", "runs"))
+                            p.get("output_dir", "str", "runs"),
+                            p.get("data_origin", "str", "unspecified", choices=("synthetic", "simulation", "experiment", "unspecified")))
     if not _NAME.match(project.name):
         p.error("name", "may contain only letters, digits, '_' and '-' (it becomes a folder name)")
     p.close()
@@ -366,7 +368,10 @@ def parse_config(data: Any, base_dir: str | Path = ".") -> PipelineConfig:
                           d.get("path", "str"), d.get("n_starts", "int", 20, lo=1), d.get("allow_replicates", "bool", False))
     d.close()
     initial_runs = None
-    if k and design.type == "i_optimal":
+    measured = isinstance(data.get("data"), dict) and data["data"].get("results_csv") is not None
+    if measured:
+        pass                                    # measured runs replace the design: nothing to require from this section
+    elif k and design.type == "i_optimal":
         p_terms = ModelSpec(design.model, k).n_terms
         if design.runs is None:
             d.error("runs", f"is required for an i_optimal design (at least {p_terms} for a {design.model} model with {k} factors)")

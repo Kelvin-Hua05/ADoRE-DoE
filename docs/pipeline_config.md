@@ -19,7 +19,7 @@ cfg = load_config("examples/configs/ic_demo.yaml")     # 需要 pip install "ado
 | 區段 | 欄位（預設） |
 |---|---|
 | **version** | 只能是 `1` |
-| **project** | **name**（字母、數字、`_`、`-`）、seed（不填則執行時產生並記錄）、output_dir（`runs`） |
+| **project** | **name**（字母、數字、`_`、`-`）、seed（不填則執行時產生並記錄）、data_origin（`synthetic`／`simulation`／`experiment`／`unspecified`，預設 unspecified）、output_dir（`runs`） |
 | **factors** | 清單：**name, low, high**, unit。只支援數值因子 |
 | **responses** | 清單：**name**, unit |
 | design | type（`i_optimal`／`ccd`／`csv`，預設 `i_optimal`）、runs（i_optimal 必填且 ≥ 模型項數）、model（同 modeling.model）、center_points（1，CCD 用）、path（csv 用）、n_starts（20）、allow_replicates（false） |
